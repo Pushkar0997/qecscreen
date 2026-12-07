@@ -1,4 +1,4 @@
-"""Ranking metrics over codes: Spearman and Recall@k (M0-METRIC-01), bootstrap intervals (M0-METRIC-02).
+"""Ranking metrics over codes: Spearman, Recall@k, NDCG@k, and bootstrap intervals (M0/M1).
 
 **Orientation, pinned (owner, 2026-10-01).** Every score is "higher =
 predicted better". Φ (``phi_from_d_upper``) is used as it is. The model's
@@ -13,9 +13,8 @@ Every entry point first checks that its input has one ``protocol_hash`` and
 no null one (INV-6): rows measured under different protocols are never ranked
 together.
 
-``recall_at_k`` counts ties at its cut-offs by expectation under uniformly
-random tie-breaking (owner, 2026-10-01): Φ has few distinct values, and a
-bootstrap resample duplicates codes, so ties at a cut-off are the rule.
+``recall_at_k`` and ``ndcg_at_k`` handle ties at cut-offs by expectation under
+uniformly random tie-breaking, so neither depends on row order or ``code_id``.
 """
 
 from __future__ import annotations
@@ -31,17 +30,29 @@ from qecscreen.protocol import assert_single_protocol
 
 __all__ = [
     "BOOTSTRAP_RESAMPLES",
+    "ENTRY_POINTS",
     "MODEL_SCORE",
     "PHI_SCORE",
     "BootstrapComparison",
     "Interval",
     "RankingMetric",
+    "RefitBootstrapComparison",
     "bootstrap_compare",
     "ranking_value",
     "recall_at_k",
     "spearman",
     "with_model_score",
 ]
+
+# Every public ranking/evaluation entry point guarded by _check_protocol (INV-6).
+ENTRY_POINTS = (
+    "spearman",
+    "recall_at_k",
+    "bootstrap_compare",
+    "ndcg_at_k",
+    "refit_bootstrap_compare",
+    "per_family_metrics",
+)
 
 BOOTSTRAP_RESAMPLES = 1_000  # tasks.md M0-METRIC-02
 MODEL_SCORE = "pred_score"  # -pred_log10_ler: a prediction, so pred_-prefixed (INV-1)
@@ -188,6 +199,60 @@ def recall_at_k(frame: pd.DataFrame, score_col: str, k: int = 30, top_n: int = 1
     )
 
 
+def _ndcg(truth: np.ndarray, score: np.ndarray, k: int) -> float | None:
+    """Expected NDCG@``k`` with inverse-rank relevance ``1 / rank(truth)`` under random tie-breaking."""
+    n = len(truth)
+    if n < 2:
+        return None
+    k_eff = min(k, n)
+    # Inverse average-rank relevance: best (smallest truth) gets relevance 1.0, tie-safe.
+    rel = 1.0 / rankdata(truth, method="average")
+    discounts = 1.0 / np.log2(np.arange(2, k_eff + 2, dtype="float64"))
+
+    # Expected discount for each item under uniformly random tie-breaking of score (descending).
+    order = np.argsort(-score, kind="mergesort")
+    sorted_score = score[order]
+    exp_discount = np.zeros(n, dtype="float64")
+    pos = 0
+    while pos < n:
+        end = pos + 1
+        while end < n and sorted_score[end] == sorted_score[pos]:
+            end += 1
+        if pos < k_eff:
+            group_disc = float(discounts[pos : min(end, k_eff)].sum())
+            exp_discount[order[pos:end]] = group_disc / (end - pos)
+        pos = end
+
+    dcg = float((rel * exp_discount).sum())
+    idcg = float((np.sort(rel)[::-1][:k_eff] * discounts).sum())
+    if idcg <= 0.0:
+        return None
+    return float(dcg / idcg)
+
+
+def ndcg_at_k(frame: pd.DataFrame, score_col: str, k: int = 30) -> RankingMetric:
+    """NDCG@``k`` using inverse-rank relevance over ``ranking_value`` (M1-EVAL-01, INV-6).
+
+    Higher ``score_col`` is predicted better; ties in ``score_col`` are broken
+    by exact expectation over uniformly random permutations, so the metric is
+    invariant to row order. Raises if ``k < 1`` or fewer than 2 rows.
+    """
+    _check_protocol(frame)
+    if k < 1:
+        raise ValueError(f"k must be >= 1; got k={k}")
+    truth = ranking_value(frame).to_numpy()
+    score = _score(frame, score_col)
+    val = _ndcg(truth, score, k)
+    if val is None:
+        raise ValueError(f"NDCG@{k} is undefined on {len(frame)} rows (fewer than 2)")
+    kept = ~frame["censored"].to_numpy()
+    return RankingMetric(
+        value=val,
+        n_censored=int((~kept).sum()),
+        value_censored_excluded=_ndcg(truth[kept], score[kept], k),
+    )
+
+
 @dataclass(frozen=True)
 class Interval:
     """A point estimate on the full frame and its percentile bootstrap 95% interval."""
@@ -203,6 +268,23 @@ class BootstrapComparison:
 
     ``model_metric`` and ``phi_metric`` are the full-frame metrics, with their
     censored counts and censored-excluded values (D-035).
+    """
+
+    model: Interval
+    phi: Interval
+    difference: Interval
+    model_metric: RankingMetric
+    phi_metric: RankingMetric
+    n_resamples: int
+    seed: int
+
+
+@dataclass(frozen=True)
+class RefitBootstrapComparison:
+    """End-to-end refit-variance bootstrap comparison (M1-EVAL-01).
+
+    Measures combined model refit and program-cluster sampling variance by
+    refitting via ``fit_predict_fn`` on each program-cluster resample.
     """
 
     model: Interval
@@ -258,3 +340,110 @@ def bootstrap_compare(
         n_resamples=n_resamples,
         seed=seed,
     )
+
+
+def _ensure_model_score(scored: pd.DataFrame, model_col: str) -> pd.DataFrame:
+    if model_col in scored.columns:
+        return scored
+    if model_col == MODEL_SCORE and "pred_log10_ler" in scored.columns:
+        return with_model_score(scored)
+    raise KeyError(f"fit_predict_fn output is missing {model_col!r} (and 'pred_log10_ler')")
+
+
+def refit_bootstrap_compare(
+    frame: pd.DataFrame,
+    fit_predict_fn: Callable[[pd.DataFrame, int], pd.DataFrame],
+    metric: Callable[[pd.DataFrame, str], RankingMetric],
+    *,
+    seed: int,
+    model_col: str = MODEL_SCORE,
+    phi_col: str = PHI_SCORE,
+    n_resamples: int = 50,
+    group_col: str = "construction_program_id",
+) -> RefitBootstrapComparison:
+    """End-to-end refit-variance bootstrap across program-cluster resamples (M1-EVAL-01, INV-2, INV-6).
+
+    Each resample draws ``P`` construction-program clusters with replacement
+    (preserving ``group_col`` identity so no program ever spans train and test
+    inside ``fit_predict_fn``), refits the model with a fresh deterministic
+    seed, and evaluates ``metric`` on both the refit model and ``phi_col``.
+    """
+    _check_protocol(frame)
+    if n_resamples < 1:
+        raise ValueError(f"n_resamples must be >= 1; got {n_resamples}")
+    if group_col not in frame.columns:
+        raise KeyError(f"refit_bootstrap_compare requires {group_col!r} for cluster resampling (INV-2)")
+    programs = sorted(frame[group_col].dropna().unique().tolist())
+    if len(programs) < 2:
+        raise ValueError(f"need at least 2 distinct {group_col} clusters; got {len(programs)}")
+
+    scored_full = _ensure_model_score(fit_predict_fn(frame, seed), model_col)
+    model_metric = metric(scored_full, model_col)
+    phi_metric = metric(scored_full, phi_col)
+
+    by_prog = {prog: frame[frame[group_col] == prog] for prog in programs}
+    rng = np.random.default_rng(seed)
+    model_values = np.empty(n_resamples, dtype="float64")
+    phi_values = np.empty(n_resamples, dtype="float64")
+
+    for i in range(n_resamples):
+        # Draw P program clusters with replacement; ensure at least 2 distinct clusters for grouped CV.
+        for _ in range(32):
+            chosen = rng.choice(programs, size=len(programs), replace=True).tolist()
+            if len(set(chosen)) >= 2:
+                break
+        else:  # pragma: no cover - vanishingly unlikely for P >= 2
+            chosen = [programs[0], programs[1], *programs[2:]]
+
+        sample = pd.concat([by_prog[p] for p in chosen], ignore_index=True)
+        resample_seed = int(rng.integers(0, 2**31 - 1))
+        scored_sample = _ensure_model_score(fit_predict_fn(sample, resample_seed), model_col)
+        model_values[i] = metric(scored_sample, model_col).value
+        phi_values[i] = metric(scored_sample, phi_col).value
+
+    def interval(estimate: float, values: np.ndarray) -> Interval:
+        low, high = np.percentile(values, [2.5, 97.5])
+        return Interval(estimate=estimate, low=float(low), high=float(high))
+
+    return RefitBootstrapComparison(
+        model=interval(model_metric.value, model_values),
+        phi=interval(phi_metric.value, phi_values),
+        difference=interval(model_metric.value - phi_metric.value, model_values - phi_values),
+        model_metric=model_metric,
+        phi_metric=phi_metric,
+        n_resamples=n_resamples,
+        seed=seed,
+    )
+
+
+def per_family_metrics(
+    frame: pd.DataFrame,
+    score_col: str,
+    metric: Callable[[pd.DataFrame, str], RankingMetric],
+) -> dict[str, dict[str, RankingMetric | None]]:
+    """Per-family and per-construction-program metric breakdown (M1-EVAL-01, INV-6).
+
+    Returns ``{"by_family": {...}, "by_program": {...}}``. Subgroups on which
+    ``metric`` is undefined (e.g., too few rows or constant scores) map to
+    ``None`` instead of raising.
+    """
+    _check_protocol(frame)
+    _score(frame, score_col)
+    ranking_value(frame)
+
+    def _breakdown(col: str) -> dict[str, RankingMetric | None]:
+        if col not in frame.columns:
+            return {}
+        out: dict[str, RankingMetric | None] = {}
+        for key in sorted(frame[col].dropna().unique().tolist()):
+            sub = frame[frame[col] == key]
+            try:
+                out[str(key)] = metric(sub, score_col)
+            except ValueError:
+                out[str(key)] = None
+        return out
+
+    return {
+        "by_family": _breakdown("family"),
+        "by_program": _breakdown("construction_program_id"),
+    }
