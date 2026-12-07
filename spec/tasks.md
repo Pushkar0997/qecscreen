@@ -4,7 +4,7 @@ One task = one change = one commit. Tick the box and add a one-line note when do
 
 Task ID format: `M<milestone>-<AREA>-<number>`. Commit format: `<type>(<scope>): <task-id> <summary>`.
 
-Only M0 is decomposed. M1+ gets decomposed when M0 closes — decomposing further ahead produces fiction.
+Only M0 and M1 Phase 1A (Batch 1) are decomposed. M1 Phase 1B/1C and M2+ decompose after Phase 1A merges and the Phase 1B calibration & `CONTRACT.md` decisions are approved.
 
 ---
 
@@ -82,14 +82,43 @@ Only M0 is decomposed. M1+ gets decomposed when M0 closes — decomposing furthe
 
 ---
 
+## M1 — Dataset v0.1 (Phase 1A / Batch 1 — Active 2026-12-07)
+
+Split cleanly across two strictly disjoint parallel worker branches (`docs/NEXT_DIRECTIONS_AGENT_HANDOFF.md`, D-038). Lead Coordinator merges verified branches into `main` and gates all `CONTRACT.md` changes.
+
+### Track 1 — `exp/m1-fixes-codes-circuits` (M0 Fixes + GB/HGP Families + General CSS Scheduler)
+
+- [ ] **M1-FIX-01** Harden `assert_single_protocol()` in `src/qecscreen/protocol.py` so `None`, `NaN`, empty strings, and non-64-hex values raise `ValueError` (never silently returning `None` on an all-null column). Keep all frozen constants and `protocol_hash` outputs byte-identical. Add pinning tests in `tests/test_protocol.py`.
+- [ ] **M1-FIX-02** Add a non-cancellation / buildability filter in `src/qecscreen/codes/sample.py` (`reject_cancelling=True` for M1 BB enumeration, rejecting `(l, m, a_exps, b_exps)` where monomials collide mod `(l, m)`, closing D-036's revisit condition) while keeping M0's frozen 244-code `admissible_codes(72)` / `m0_population()` digest (`5008e14e...`) unchanged.
+- [ ] **M1-CODES-01** Implement Generalized Bicycle (`GB`) codes in `src/qecscreen/codes/gb.py`: `generate(l, a_exps, b_exps, seed)` over cyclic group $\mathbb{Z}_l$ (`H_X = [A|B]`, `H_Z = [B^T|A^T]`), diverse canonical `gb_v1_<template>` templates (deduped under A/B swap & shift, verified non-cancelling), `admissible_gb_codes(budget)` enforcing INV-8 `validate()` + `d_upper >= 3`, and tests in `tests/test_gb_hgp_codes.py` including known published GB reference codes.
+- [ ] **M1-CODES-02** Implement Hypergraph Product (`HGP`) codes in `src/qecscreen/codes/hgp.py`: `generate(h1, h2, seed)` producing CSS `H_X = [H_1 \otimes I_{n_2} \mid I_{m_1} \otimes H_2^T]`, `H_Z = [I_{n_1} \otimes H_2 \mid H_1^T \otimes I_{m_2}]`, structured classical LDPC base-matrix templates (`hgp_v1_<template>`), `admissible_hgp_codes(budget)` enforcing INV-8 `validate()` + `d_upper >= 3`, and tests in `tests/test_gb_hgp_codes.py`.
+- [ ] **M1-CODES-03** Extend `src/qecscreen/codes/ids.py` (`_FAMILIES`, `params_json`, `regenerate`) to support `BB`, `GB`, and `HGP` with deterministic canonical JSON, strict `code_id` validation, and INV-7 bit-identical round-trip tests (preserving 100% backwards compatibility with every existing M0 `BB` `code_id`).
+- [ ] **M1-CIRC-01** Implement general deterministic bipartite edge-coloring X-then-Z CSS scheduler `css_edge_color_schedule(h_x, h_z)` in `src/qecscreen/circuits/schedule.py` (achieving König minimum depth $\Delta_X + \Delta_Z$ via deterministic matching decomposition, verifying every layer is a matching and layers reconstruct `H_X`/`H_Z` edge-for-edge; `bb_schedule` untouched).
+- [ ] **M1-CIRC-02** Add `build_css_memory_circuit(h_x, h_z, schedule, p, rounds, memory_basis="Z")` in `src/qecscreen/circuits/build.py` supporting both `"Z"` and `"X"` memory bases with `uniform_depolarizing_v1` ancilla-timing placement, noiseless boundaries, `p=0` zero-detector sanity, valid Stim DEM, and full `tests/test_general_css_circuit.py` coverage on BB, GB, and HGP codes (`build_memory_circuit` backwards compatible).
+
+### Track 2 — `exp/m1-features-eval-frontier` (M0 Feature/Eval Fixes + DEM Features + Ranker/Refit Variance + Frontier Decoder Calibration)
+
+- [ ] **M1-FEAT-01** Clean up `src/qecscreen/features/tanner.py` (fix stale "all 244 M0 codes" wording; add check-overlap off-diagonal stats, degree/cycle density ratios, and X/Z asymmetry features) and replace the placeholder `src/qecscreen/features/__init__.py` with clean exports.
+- [ ] **M1-FEAT-02** Implement ultra-cheap (`< 0.1s`, zero-decoding) circuit-level DEM structural features in `src/qecscreen/features/dem_features.py`: build `circuit.detector_error_model(decompose_errors=False)` and extract `dem_num_detectors`, `dem_num_mechanisms`, `dem_total_error_prob`, `dem_hyperedge_degree_{mean,max,frac_gt2}` (hook-error proxy), `dem_detector_degree_{mean,max}` — strictly INV-1 compliant (never reads `true_*`).
+- [ ] **M1-FEAT-03** Add `m1_features_v1` in `src/qecscreen/features/table.py` combining M0 features + scale-invariant Tanner ratios + circuit-level DEM features, keeping `m0_features_v1` / `FEATURE_COLUMNS` intact for M0 regression compatibility, and asserting `< 1.0s` per code in `tests/test_m1_features_dem.py`.
+- [ ] **M1-EVAL-01** Extend `src/qecscreen/metrics.py` with `ndcg_at_k`, `refit_bootstrap_compare` (resampling programs/clusters or refitting across seeds to measure refit variance, closing M0's top caveat), and per-family breakdown helpers — all INV-6 guarded and tested in `tests/test_m1_ranker_metrics.py`.
+- [ ] **M1-MODEL-01** Implement `src/qecscreen/models/ranker.py`: M1 ranking baseline suite (`LightGBM` LambdaRank / top-heavy weighted regression + Ridge/linear-extrapolation hybrid to address M0's held-out check-weight extrapolation failure) with leave-one-program-out and family-holdout evaluation + refit-variance measurement. Evaluate honestly as a **post-hoc diagnostic** on the committed M0 242-code snapshot in `docs/EXP_M1_FEATURES_EVAL_LOG.md`.
+- [ ] **M1-FRONTIER-01** Implement `src/qecscreen/evaluate/frontier_decoders.py`: pluggable decoder adapter & paired McNemar calibration harness comparing pinned `BpOsdDecoder` against optional Apache-2.0 frontier decoders **`relay-bp`** (IBM Relay-BP) and **`tesseract-decoder`** (Google Tesseract), with graceful `ImportError` when optional packages are absent, strict `"calibration": true` markers (refused by `reject_calibration`), and unit tests in `tests/test_frontier_decoders.py`.
+
+### Phase 1B & 1C (Unscheduled until Phase 1A merges + Owner approves `CONTRACT.md` M1 amendments)
+
+- [ ] **M1-GATE-01** Re-verify Colab/Kaggle clean install (`no-downgrade`) and run Phase 1A paired decoder calibration (`BpOsdDecoder` vs `relay-bp` / `tesseract-decoder`) on BB/GB/HGP codes (Kaggle / `Tyrone` 96-core).
+- [ ] **M1-GATE-02** Owner signs off on M1 `CONTRACT.md` protocol amendments (general CSS schedule string, X/Z basis policy for asymmetric families, M1 decoder protocol v2 if warranted) + pins M1 population & CPU budget.
+- [ ] **M1-GEN-01** Execute resumable M1 bulk generation (`>= 1,500` non-censored rows across BB/GB/HGP, 3 budgets, 3 `p`).
+- [ ] **M1-REL-01** Fill ORCID/email in `CITATION.cff`, add `data/LICENSE`, add CI DCO check, write dataset card, publish Zenodo DOI + HuggingFace mirror, verify 10-row external regeneration (INV-10).
+
+---
+
 ## Backlog — unscheduled, do not start
 
-- GB, HGP, TB code families — M1
-- Multiple `p` values per code — M1
-- Zenodo and HuggingFace release tooling — M1
+- Coset-orbit balanced-product / lifted-product families (TB / LP) — M1.5 or M2 expansion
 - Frozen benchmark splits and the `benchmark` CLI — M2
-- GNN over Tanner graphs, torch dependency — M3
+- GNN over Tanner + DEM hypergraphs, torch dependency — M3
 - SI1000 and biased noise models — would change `protocol_hash`, needs full regeneration, deferred indefinitely
-- BP+LSD as an alternative decoder — only if M0-EVAL-05 shows BP+OSD is too slow
 - Exact distance computation — likely never; see the capability register
 - Logical operations beyond memory experiments — out of scope

@@ -9,15 +9,31 @@ This is a research-infrastructure project run by one undergraduate with roughly 
 ## 1. Read order
 
 1. `AGENTS.md` — this file
-2. `CONTRACT.md` — what must never break
-3. `spec/architecture.md` — stack, structure, capability register
-4. `spec/plan.md` — which milestone is active
-5. `spec/tasks.md` — the specific task
-6. `AGENT_LOG.md` — top 3 entries, for current state
+2. `CONTRACT.md` — what must never break (human-gated; NEVER edit without explicit owner approval)
+3. `docs/SUMMARY_STATE.md` — verified M0 numbers, proven failure modes / traps, frontier QEC context
+4. `docs/NEXT_DIRECTIONS_AGENT_HANDOFF.md` — live 2-agent branch board, exclusive file ownership, exact current tasks
+5. `spec/architecture.md` — stack, structure, capability register
+6. `spec/plan.md` and `spec/tasks.md` — active milestone and task backlog
+7. `AGENT_LOG.md` — top 3 entries, for recent session state
 
 Read `spec/evals.md` before claiming anything works. Read `spec/decisions.md` before proposing an architectural change — it may already have been rejected with reasons.
 
 **If a task conflicts with `CONTRACT.md`, the contract wins.** Stop and flag it. Do not silently resolve.
+
+---
+
+## 1b. Parallel Multi-Agent Branch Isolation (LaghavQ / PravahaQ Protocol)
+
+When working in parallel across multiple agents, these rules are **NON-NEGOTIABLE**:
+
+1. **`main` IS LOCKED TO THE LEAD COORDINATOR / REVIEWER:** Worker agents must **NEVER commit or push directly to `main`** and must **NEVER edit `main`-owned shared ledgers** (`AGENTS.md`, `BRIEF.md`, `CONTRACT.md`, `AGENT_LOG.md`, `NARRATIVE.md`, `CITATION.cff`, `requirements.txt`, `pyproject.toml`, `.github/workflows/*`, `spec/*`, `docs/SUMMARY_STATE.md`, `docs/NEXT_DIRECTIONS_AGENT_HANDOFF.md`). Only the Lead Coordinator audits branches, runs integration checks, merges verified wins into `main`, and updates shared specs/ledgers.
+2. **Pick ONE Branch & Verify Immediately:** Before writing any code, run `git fetch --all --prune`, check `docs/NEXT_DIRECTIONS_AGENT_HANDOFF.md §0`, checkout ONLY your assigned branch (`exp/m1-fixes-codes-circuits` or `exp/m1-features-eval-frontier`), and verify `git branch --show-current` is NOT `main`.
+3. **Strict File Ownership (Zero Merge Conflicts):** Edit **ONLY** the files listed in your branch's `Exclusively Owned Files` column in `docs/NEXT_DIRECTIONS_AGENT_HANDOFF.md §0`. Never modify the sibling branch's files or `main`-owned files.
+4. **Per-Branch Logging & Anti-Slop Gate:** Log observed test outputs, benchmarks, and caveats in your branch's own `docs/EXP_*_LOG.md`. Before committing, pass:
+   - `python -m pytest -q` (default fast suite, `<2 min`, `OMP_NUM_THREADS=2`), AND
+   - `python C:\Users\Dell\.gemini\config\hooks\anti_slop_check.py <changed_files>` (`0` findings).
+5. **Commit Authorship (Hard Lock):** All commits must be authored solely as **Pushkar Kumar** (with DCO `-s` when committing). **NEVER** add `Co-Authored-By:` or any AI/agent attribution in commit messages, PRs, or code comments.
+6. **Zero-Regressions Guarantee on M0:** No M1 change may silently alter `protocol_hash` for M0 protocol v1, break M0's frozen 244-code `m0_population()` digest (`5008e14e...`), or break any existing M0 invariant test.
 
 ---
 
@@ -138,16 +154,17 @@ Avoid: "accuracy" (say which metric), "performance" (say LER or say runtime), "d
 
 ---
 
-## 7. Compute budget
+## 7. Compute budget & tiered routing
 
-No metered paid services. The constrained resource is **CPU hours**, and it binds before anything else.
+No metered paid services (INV-9). The constrained resource is **CPU hours**, and it binds before anything else.
 
-| Resource | Ceiling | Notes |
+| Tier / Resource | Specs / Ceiling | Allowed Work & Rules |
 |---|---|---|
-| Kaggle | ~30 h/week, 12 h max session | 4 CPU cores. The workhorse. |
-| Colab free | variable, unreliable | Fallback and interactive work only. |
-| Local laptop | whatever it is | Development and tests, not bulk generation. |
-| GitHub Actions | free for public repos | Tests only. **Never** bulk data generation — wrong tool, against the spirit of the tier. |
+| **Tier A — Local Laptop** | Windows, **7.77 GB RAM**, 2-core/4-thread Intel i3, no GPU | Control plane ONLY: edits, math verification, fast offline `pytest -q` (`<2 min`, `OMP_NUM_THREADS=2`, `n_jobs=2`). **NEVER** run slow sweeps, large decoders, or `pytest -n auto` locally. Always use `python` (never `python3`). |
+| **Tier B — College Server (`Tyrone`)** | SSH `college-gpu` (campus Ethernet only): 96 Xeon Gold cores, 446 GiB RAM, 4× Tesla T4 | Optional high-throughput M1 decoder calibration & bulk decoding batches (and M3 GNN training). Never assume live off-campus access; queue runnable jobs in `docs/NEXT_DIRECTIONS_AGENT_HANDOFF.md`. Never commit SSH IPs/creds. |
+| **Tier C — Kaggle** | ~30 h/week, 12 h max session, 4 CPU cores (or GPU/TPU) | Publicly reproducible bulk generation & calibration notebooks (6-cell D-028 template). Every run must checkpoint to disk per batch. |
+| **Tier C — Colab Free** | Variable, unreliable | Interactive checks and install verification only. |
+| **GitHub Actions CI** | Free for public repos (3.11, 3.12, 3.13) | Full test suite (`-m "slow or not slow"`) and no-compiler install check ONLY. **Never** bulk data generation. |
 
 Worst-case arithmetic, written down so a future change fails loudly rather than silently overspending — see `spec/architecture.md §6`. Any change to `MAX_SHOTS`, `SHOT_BATCH` or `osd_order` requires recomputing it in the same commit.
 

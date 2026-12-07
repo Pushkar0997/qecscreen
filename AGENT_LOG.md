@@ -6,6 +6,29 @@ Every session writes an entry, including failed sessions. "Noticed, did not fix"
 
 ---
 
+## 2026-12-07 — Antigravity Lead Coordinator — M1 Phase 1A activation, frontier QEC alignment, and 2-agent parallel setup (D-038)
+
+**Milestone:** M1 — Dataset v0.1 (Phase 1A / Batch 1 activated; M0 closed 2026-10-03). `src/`, `tests/`, `CONTRACT.md`, and M0 evidence untouched.
+
+**Changed (Lead Coordinator on `main`):**
+- `BRIEF.md`: updated from stale 2026-08-30 state to 2026-12-07 (M0 closed, M1 Phase 1A active, real repo URL, 2-agent branch isolation, Tier A/B/C compute topology).
+- `AGENTS.md`: added §1b Parallel Multi-Agent Branch Isolation (LaghavQ/PravahaQ protocol: `main` locked to Lead Coordinator, strict file ownership, `anti_slop_check.py`, Pushkar-only DCO commits) and upgraded §7 Compute budget with Tier A (7.77 GB local laptop), Tier B (`Tyrone` 96-core Xeon / 446 GiB RAM / 4× T4 campus queue), and Tier C (Kaggle / Colab / CI) while preserving INV-9 (₹0).
+- `spec/product.md`: refreshed §2/§3/§8 with late-2026 frontier QEC landscape (OmniQEC `arXiv:2607.25865`, IBM OpenEvolve, 2026 multi-agent balanced-product code discovery, Unitary Foundation QEC Challenge `unitaryfoundation/qldpc-challenge`, IBM `relay-bp`, Google `tesseract-decoder`, Riverlane Ambiguity Clustering).
+- `spec/plan.md`: activated M1 Phase 1A (Batch 1) with explicit M0 lessons learned, phased 1A/1B/1C gates, and updated M1 anti-goals.
+- `spec/tasks.md`: decomposed M1 Phase 1A into 13 strictly disjoint atomic tasks across Track 1 (`exp/m1-fixes-codes-circuits`) and Track 2 (`exp/m1-features-eval-frontier`), plus Phase 1B/1C gate tasks.
+- `spec/decisions.md`: recorded D-038 (M1 Phase 1A activation, 2-agent operating model, SPIKE-FIRST frontier decoder calibration gate, queued human-gated `CONTRACT.md` amendments).
+- `docs/SUMMARY_STATE.md` (new): compact verified M0 metrics ledger, 8 proven M0 traps/failure modes, frontier QEC context, and pending `CONTRACT.md` M1 decisions.
+- `docs/NEXT_DIRECTIONS_AGENT_HANDOFF.md` (new): Live Branch Status & Strict 2-Task Ownership Board, exact specs and acceptance criteria for Agent 1 and Agent 2, and Phase 1B compute queue.
+
+**Branches prepared:** `exp/m1-fixes-codes-circuits` and `exp/m1-features-eval-frontier` created cleanly off `main`.
+
+**Noticed, did not fix (owned by Phase 1A tracks / Phase 1C):**
+- `CONTRACT.md` intentionally untouched until Phase 1B paired calibration runs and owner explicitly approves M1 protocol amendments (general CSS schedule string, X/Z basis for asymmetric families, optional `relay-bp` v2 protocol).
+- `CITATION.cff` ORCID and published email placeholders remain for owner to fill before M1 Zenodo release.
+- `assert_single_protocol` null guard, BB cancelling-monomial filter, `features/tanner.py` wording, and refit variance are assigned to Batch 1 tracks (`M1-FIX-01..02`, `M1-FEAT-01`, `M1-EVAL-01`).
+
+---
+
 ## 2026-10-03 (g) — Claude Opus 5.5 / Claude Code — README-02: README fixes, snapshot licence, CITATION abstract, plan status
 
 **Milestone:** none active (M0 closed 2026-10-03; M1 not started). One commit, as the owner's brief ordered. `src/`, `tests/`, `CONTRACT.md` untouched; no number in the README changed.

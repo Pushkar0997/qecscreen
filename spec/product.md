@@ -6,21 +6,21 @@ A public labelled dataset and a trained ranking model that predict which quantum
 
 ## 2. The problem
 
-Searching for better quantum error-correcting codes has become an AI problem in the last six months. IBM, the Max Planck Institute, and NTU have all published LLM- or RL-driven search loops that generate thousands of candidate codes and must decide which few deserve expensive evaluation.
+Searching for better quantum error-correcting codes has become an AI-driven optimization race across 2025–2026. IBM Quantum (`OpenEvolve`), NTU (`OmniQEC`, Yan et al., `arXiv:2607.25865`), the Marquardt group at MPI Erlangen, recent 2026 multi-agent balanced-product code discovery pipelines (exploring coset-orbit balanced-product codes up to $n \le 400, w \le 10$), and the Unitary Foundation's open **QEC Challenge** (`unitaryfoundation/qldpc-challenge` / `qecchallenge.com`) all generate thousands of candidate qLDPC codes and must decide which few deserve expensive circuit-level evaluation.
 
-They all screen with the same cheap algebraic proxy: Φ = kd²/n.
+They still screen predominantly with the same cheap algebraic proxy: $\Phi = kd^2/n$ (or normalized efficiency ratios of it).
 
-In July 2026 the OmniQEC paper demonstrated that this proxy **does not align with circuit-level logical error rate ranking** — several of their discovered codes beat the reference `[[144,12,12]]` bivariate bicycle code at circuit level despite scoring worse on Φ. The same paper names circuit-level evaluation as its main computational bottleneck and explicitly calls for more efficient statistical estimation of logical performance.
+In July 2026 the **OmniQEC** paper demonstrated that this proxy **does not align with circuit-level logical error rate ranking** — several of their discovered codes beat the reference `[[144,12,12]]` bivariate bicycle code at circuit level despite scoring worse on $\Phi$. OmniQEC explicitly adopts a slow–fast synergistic loop and calls for better fast screening proxies. Our own M0 pilot (`docs/m0-writeup.md`, Oct 2026) confirmed empirically on 242 enumerated BB codes ($n \le 72$) that $\Phi$'s Spearman rank correlation with measured circuit-level LER is only **0.242** and its Recall@30-of-top-10 is **0.000**.
 
-So the field is filtering its search space with a ruler it knows is bent, and the people using it have said so in print. Nobody has published a better screening function, and nobody has released the labelled data that would let one be trained.
+Simultaneously, the 2025–2026 **decoder landscape** has shifted dramatically away from slow plain BP+OSD toward high-throughput, high-accuracy decoders: **IBM Relay-BP** (`trmue/relay`, Apache-2.0, matching or beating BP+OSD by up to ~10× in LER at BP-like speeds), **Google Tesseract** (`quantumlib/tesseract-decoder`, Apache-2.0, $A^*$/beam MLE search over Stim DEMs), and **Riverlane Ambiguity Clustering** (`Deltakit`). Yet nobody has published a clean, multi-family, protocol-hashed circuit-level qLDPC dataset and family-holdout screening benchmark covering modern circuit-level decoders and cheap DEM-derived features.
 
 ## 3. Target user
 
-**Primary:** researchers building automated QEC code-discovery loops. Concretely and by name — the OmniQEC group at NTU (Yuxuan Du), IBM Quantum (Juan Cruz-Benito, Andrew Cross), the Marquardt group at MPI Erlangen, and the Bayesian-optimisation group behind arXiv:2601.18562. Roughly a dozen labs, all of whom publish code and are reachable by email.
+**Primary:** researchers building automated QEC code-discovery loops and open code benchmarks. Concretely and by name — the OmniQEC group at NTU (Yuxuan Du), IBM Quantum (Juan Cruz-Benito, Andrew Cross, and the Starling / Relay-BP / OpenEvolve teams), the Marquardt group at MPI Erlangen, the Bayesian-optimisation group behind `arXiv:2601.18562`, the 2026 multi-agent balanced-product QEC teams, and the **Unitary Foundation QEC Challenge** maintainers (`unitaryfoundation/qldpc-challenge`). Roughly a dozen labs/maintainers, all of whom publish code and are reachable by email or GitHub.
 
-**Secondary:** anyone doing qLDPC resource estimation who wants a fast first-pass ranking, and the maintainers of QEC tooling (Riverlane's Deltakit, QUITS) who might want this as a component.
+**Secondary:** anyone doing qLDPC resource estimation who wants a fast first-pass ranking, and the maintainers of QEC tooling (Riverlane's Deltakit, QUITS, `qLDPC`) who might want this as a component.
 
-**Explicitly not the target:** people learning quantum computing, hardware teams, surface-code decoder researchers, and anyone who wants a GUI. This is a library and a Parquet file for people who already know what BP+OSD is.
+**Explicitly not the target:** people learning quantum computing, hardware teams, surface-code decoder researchers, and anyone who wants a GUI. This is a library and a Parquet file for people who already know what BP+OSD and Relay-BP are.
 
 ## 4. Core promise
 
@@ -65,11 +65,11 @@ In that case the honest conclusion is that the OmniQEC mismatch is narrower than
 
 Recorded here so nobody later mistakes "no revenue model" for "no thought given to it."
 
-**Stage:** idea. Live checks are value creation, timing, and founder–market fit. Moat, pricing and unit economics are noise at this stage and analysing them would be theatre.
+**Stage:** M0 falsification closed (2026-10-03, PROCEED with headline FAIL); entering **M1 — Dataset v0.1** (as of 2026-12-07). Live checks are value creation, timing, and founder–market fit. Moat, pricing and unit economics are noise at this stage and analysing them would be theatre.
 
-**Value creation:** real and narrow. A named bottleneck, named in print, by the people who have it.
+**Value creation:** real and narrow. A named bottleneck, named in print, by the people who have it — now reinforced by OmniQEC, OpenEvolve, and the Unitary Foundation QEC Challenge leaderboard still relying on $kd^2/n$.
 
-**Timing:** the AI-for-QEC search boom is roughly six months old and every entrant inherited the same broken filter. This window is narrow — expect someone else to attempt this within a year.
+**Timing:** the AI-for-QEC search boom accelerated through late 2026 (multi-agent balanced-product search, QEC Challenge, Relay-BP/Tesseract). Expect competing circuit-level screening benchmarks by mid-2027 — shipping M1 (Zenodo DOI) and M2 (preprint + benchmark CLI) fast is critical.
 
 **Founder–market fit:** the hard part is ML engineering on quantum-generated data, not quantum theory. That is the actual claimed combination. It is also honestly a step up from the existing portfolio, which is why M0 is a two-week falsification rather than a five-month build.
 

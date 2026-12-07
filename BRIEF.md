@@ -2,42 +2,32 @@
 
 *One page. Read in 3 minutes. Rewritten whenever state changes.*
 
-**What this is:** A dataset and ranking model that predict which quantum LDPC codes will perform well at circuit level, replacing the kd²/n formula that AI code-search loops currently screen with.
+**What this is:** A public labelled dataset and circuit-level ranking model that predict which quantum LDPC codes will perform well **at circuit level**, replacing the $\Phi = kd^2/n$ proxy used by AI code-search loops (OmniQEC, IBM OpenEvolve, multi-agent balanced-product search, Unitary Foundation QEC Challenge).
 
-**Repo:** `<github url — fill on first push>` · **Dataset:** not yet released (M1)
-
----
-
-## Where things stand
-
-**Milestone:** M0 — Falsification
-**Exit criteria:** a recorded verdict on whether cheap structural features beat Φ at Recall@30-of-top-10, on a construction-program-grouped split, with bootstrap CIs
-**Progress:** 0 of 30 tasks. Spec system written, repo skeleton in place, `pytest` green.
-
-**Last done:** spec system authored; `protocol.py` and `linalg.py` scaffolded with golden-value tests passing
-**Next:** `M0-SETUP-01` — pin `requirements.txt` and verify a clean install in Colab
+**Repo:** `https://github.com/Pushkar0997/qecscreen` (public, Apache-2.0 source / CC-BY-4.0 dataset)
+**M0 Snapshot:** `evidence/m0-verdict/2026-10-03-1131f10/data/` (242 BB codes, $n \le 72$, $p=0.002$, BP+OSD)
+**M1 Dataset Release:** not yet released (in M1 Batch 1 prep)
 
 ---
 
-## Prompt for the next session
+## Where things stand (`2026-12-07`)
 
-Copy this into any coding agent:
-
-```
-Read AGENTS.md, then CONTRACT.md, then spec/plan.md and spec/tasks.md.
-Then read the top 3 entries of AGENT_LOG.md.
-
-Tell me which milestone is active and which task you propose next.
-Do not write code yet.
-```
+* **Milestone:** **M1 — Dataset v0.1 (Batch 1: M0 Defect Fixes + Multi-Family/CSS Foundations + Frontier Calibration)**
+* **Previous milestone:** **M0 closed 2026-10-03** (`docs/m0-writeup.md`, `8d19b89`). Verdict: **PROCEED, headline criterion FAIL** — LightGBM beat $\Phi$ cleanly on global Spearman (`0.871` vs `0.242`, diff `0.629 [0.521, 0.750]`), so the kill condition did not fire, but Recall@30-of-top-10 failed to separate (`0.200 [0.000, 0.600]` vs `0.000`) because all 10 top codes came from one held-out weight-4 template (`pair_2_2`).
+* **Operating mode:** **LaghavQ / PravahaQ 2-Agent Parallel Branch Isolation.** `main` is LOCKED to the Lead Coordinator. Two parallel worker branches own strictly disjoint files:
+  * **Track 1 (`exp/m1-fixes-codes-circuits`):** Fix M0 bugs (`assert_single_protocol` null guard, BB monomial-cancellation admission guard), add **GB** & **HGP** code families + `ids.regenerate`, and build the **general König-depth CSS edge-coloring scheduler** & X/Z-memory circuit builder.
+  * **Track 2 (`exp/m1-features-eval-frontier`):** Fix M0 feature/doc debt, add **circuit-level DEM structural features** (zero-decoding hook-error/hyperedge proxies) + scale-invariant Tanner features, add **refit-variance + rank-aware extrapolation baselines**, and build the **frontier decoder paired calibration harness** (`BpOsdDecoder` vs Apache-2.0 `relay-bp` / `tesseract-decoder`).
+* **Active remote resources:** none.
 
 ---
 
-## Three things most likely to break
+## Compute Topology (Tiered, ₹0 Spend Lock)
 
-1. **The BB generator silently produces a wrong code.** Everything downstream measures something else. Guarded by golden tests G-07..G-10 against the published `[[72,12,6]]` reference — run them before trusting any label.
-2. **A random train/test split gets used somewhere.** Score jumps to something wonderful and meaningless. Guarded by INV-2 and a source-grep test, but it is the natural thing to type.
-3. **Decode cost turns out much worse than the 5 ms/shot placeholder**, and the M0 pilot does not fit in a Kaggle session. `M0-EVAL-05` measures it early for exactly this reason.
+| Tier | Machine | Allowed Work |
+|---|---|---|
+| **Tier A (Local)** | Windows, 7.77 GB RAM, 2-core/4-thread i3, no GPU | Edits, math verification, fast offline `pytest -q` (`<2 min`, `OMP_NUM_THREADS=2`). **No heavy sweeps.** |
+| **Tier B (Campus)** | `Tyrone` (`college-gpu` SSH, campus Ethernet only) — 96 Xeon Gold cores, 446 GiB RAM, 4× Tesla T4 | Optional high-throughput M1 CPU calibration & bulk decoding batches (queued in handoff). |
+| **Tier C (Cloud)** | Kaggle (4 CPU / 30h GPU weekly, 12h sessions), Colab, GitHub Actions CI | CI full suite (3.11/3.12/3.13), Kaggle resumable M1 calibration & generation notebooks. |
 
 ---
 
@@ -45,25 +35,25 @@ Do not write code yet.
 
 | Need | File |
 |---|---|
-| What must never break | `CONTRACT.md` |
-| Rules for agents | `AGENTS.md` |
-| What happened when | `AGENT_LOG.md` |
-| What we're building and why | `spec/product.md` |
-| Stack, structure, capability register | `spec/architecture.md` |
-| Milestones | `spec/plan.md` |
-| The backlog | `spec/tasks.md` |
-| How correctness is proven | `spec/evals.md` |
-| Pre-release checklist | `spec/smoke.md` |
-| Why things are the way they are | `spec/decisions.md` |
+| What must never break (human-gated) | `CONTRACT.md` |
+| Multi-agent rules, invariants & compute routing | `AGENTS.md` |
+| Verified state, M0 numbers & proven traps | `docs/SUMMARY_STATE.md` |
+| Live 2-agent branch board & exact directives | `docs/NEXT_DIRECTIONS_AGENT_HANDOFF.md` |
+| Append-only session journal | `AGENT_LOG.md` |
+| What we're building, frontier context & distribution | `spec/product.md` |
+| Stack, structure, capability register, compute math | `spec/architecture.md` |
+| Milestones & exit criteria | `spec/plan.md` |
+| Atomic task backlog | `spec/tasks.md` |
+| Verification specs & recorded verdicts | `spec/evals.md` |
+| Decision log with rejected alternatives | `spec/decisions.md` |
 
 ---
 
 ## Standing rules
 
-- **Cost ceiling:** ₹0/month. No servers, no paid APIs, no keys. (INV-9)
-- **Anti-metric — never optimise or headline:** `spearman_random_split`, in-distribution R², GitHub stars.
-- **Real metric:** Recall@30 of the true top-10, family-holdout, vs the Φ baseline.
-- **Publish before polishing:** the M0 write-up goes public within 7 days of the verdict, whatever it says. (INV-10)
-- **A negative result closes the project successfully.** See `spec/product.md §7`.
-- **Licence:** Apache-2.0 (source), CC-BY-4.0 (dataset). Private through M0, public from M1. See D-011, D-013.
-- **Contributions require DCO sign-off** (`git commit -s`) so copyright stays consolidated. See D-012.
+* **Cost ceiling:** ₹0/month. No servers, no paid APIs, no keys. (INV-9)
+* **`CONTRACT.md` is frozen** until Lead Coordinator proposes and Pushkar explicitly approves M1 protocol amendments (general CSS schedule string, X/Z basis for asymmetric families, optional Relay-BP v2 protocol after calibration).
+* **Anti-metric — never optimise or headline:** `spearman_random_split`, in-distribution $R^2$, GitHub stars.
+* **Real metric:** Recall@30 of the true top-10 on **family-holdout** (with refit variance), vs $\Phi$ and single-feature baselines.
+* **Publish before polishing:** M1 closes only with a resolvable Zenodo DOI + HuggingFace mirror (INV-10).
+* **Authorship & Licence:** Apache-2.0 (source), CC-BY-4.0 (dataset). Commits solely by **Pushkar Kumar** (DCO sign-off `git commit -s`, zero AI/agent trailers).

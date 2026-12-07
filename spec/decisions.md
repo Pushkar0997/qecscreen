@@ -758,6 +758,29 @@ D-033's "Revisit if" fired before the first session: Kaggle keeps at most 500 fi
 
 ---
 
+## D-038 — M1 Phase 1A activation: 2-agent parallel branch isolation, M0 defect remediation, DEM features, and SPIKE-FIRST frontier decoder calibration
+
+**Status:** decided (owner direction, 2026-12-07). Activates M1 Phase 1A (Batch 1). Leaves `CONTRACT.md` untouched until Phase 1B calibration data is collected and the owner explicitly approves M1 protocol amendments.
+
+**Decision:**
+- **Operating model (LaghavQ / PravahaQ protocol):** `main` is locked to the Lead Coordinator (specs, `CONTRACT.md`, audits, merges, shared ledgers). Two parallel worker branches own strictly disjoint files:
+  - `exp/m1-fixes-codes-circuits`: M0 core fixes (`assert_single_protocol` null guard, BB non-cancellation filter preserving M0's frozen 244-code digest), `GB` and `HGP` generators + `ids.regenerate`, general König-minimum bipartite edge-coloring CSS scheduler, and X/Z-basis CSS memory circuit builder.
+  - `exp/m1-features-eval-frontier`: M0 feature/doc cleanup, zero-decoding circuit-level DEM structural features (`m1_features_v1`), refit-variance & NDCG metrics, rank-aware/extrapolating baselines, and a paired McNemar frontier-decoder calibration harness (`BpOsdDecoder` vs optional Apache-2.0 `relay-bp` and `tesseract-decoder`).
+- **Compute routing:** Keep Tier A (7.77 GB local laptop) strictly for `<2 min` fast tests; add Tier B (`Tyrone` campus 96-core Xeon / 446 GiB RAM / 4× T4, optional campus batch queue) alongside Tier C (Kaggle / Colab / GitHub Actions CI) while preserving INV-9 (₹0 recurring cost; everything remains runnable on free Kaggle/Colab).
+- **Frontier alignment (Dec 2026):** Update `spec/product.md` to reflect OmniQEC (`arXiv:2607.25865`), IBM OpenEvolve, 2026 multi-agent balanced-product code discovery, the Unitary Foundation QEC Challenge (`unitaryfoundation/qldpc-challenge`), and the 2025–2026 decoder shift (`relay-bp`, `tesseract-decoder`, Riverlane Ambiguity Clustering).
+- **`CONTRACT.md` gate:** Do **not** alter `CONTRACT.md` before Phase 1B calibration. Proposed amendments queued for explicit owner approval after Phase 1A/1B: (1) general CSS scheduling method string for M1, (2) X+Z vs Z-only `MEMORY_BASIS` policy for asymmetric HGP/GB codes, and (3) whether M1 adds a `protocol_v2` using `relay-bp` alongside `BpOsdDecoder` (separate `protocol_hash`, never mixed under INV-6).
+
+**Rationale:** M0 proved cheap features beat $\Phi$ globally (Spearman 0.871 vs 0.242) while exposing four structural blockers for M1: unbuildable cancelling BB codes (D-036), `assert_single_protocol`'s null-column hole, single-template/non-extrapolating top-10 failure with unmeasured refit variance, and BP+OSD's 56–154 s/shot cost wall at $n \ge 112$. Fixing all four in parallel on isolated branches unblocks M1 cleanly with zero merge conflicts and zero risk to M0 reproducibility.
+
+**Rejected:**
+- *Switching M1 directly to `relay-bp` without paired calibration.* Would repeat the assumption error M0 avoided by calibrating BP+LSD first (D-029); we must measure LER fidelity and speed on shared shots first.
+- *Editing `CONTRACT.md` now before measuring general schedules and frontier decoders.* Violates `CONTRACT.md`'s human-approval rule and risks pinning untested M1 protocol strings.
+- *Running both agents on `main`.* Causes merge conflicts, spec drift, and untested commits on `main`.
+
+**Revisit if:** Phase 1B calibration shows `relay-bp` does not ship clean compiler-free wheels on Kaggle/Colab or fails to match BP+OSD LER on GB/HGP codes; or if M1 requires lifted-product/balanced-product families ahead of M2.
+
+---
+
 ## Template
 
 ```

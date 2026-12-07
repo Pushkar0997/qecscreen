@@ -4,7 +4,7 @@ Sequential. Do not start M(n+1) before M(n)'s exit criteria are met and a verdic
 
 Sized for **10 hours a week**, deliberately below the stated 10–20, because that is the number that gets hit in a bad month and a plan that only works in good months is a wish.
 
-**Currently active: none.** M0 closed 2026-10-03; M1 not started (owner's call).
+**Currently active: M1 — Dataset v0.1 (Phase 1A / Batch 1: M0 Defect Fixes + Multi-Family & General CSS Foundations + Frontier Calibration).** M0 closed 2026-10-03 (`PROCEED`, headline `FAIL`); M1 activated 2026-12-07 under the 2-agent parallel branch-isolation protocol (`docs/NEXT_DIRECTIONS_AGENT_HANDOFF.md`, D-038).
 
 ---
 
@@ -44,11 +44,26 @@ The load-bearing assumption of this entire project is that cheap structural feat
 
 ## M1 — Dataset v0.1 ⏱ 4 weeks
 
-Only if M0 says proceed. The dataset is the artifact with the longest half-life — it stays useful even if every model in this repo is superseded, which is why it ships before any modelling work.
+Only if M0 says proceed (met 2026-10-03). The dataset is the artifact with the longest half-life — it stays useful even if every model in this repo is superseded, which is why it ships before any GNN modelling work.
+
+**Lessons from M0 that M1 MUST fix first (Phase 1A / Batch 1):**
+1. **Unbuildable BB codes (D-036):** reject coinciding/cancelling monomials mod `(l, m)` at enumeration time before pinning any M1 population.
+2. **`assert_single_protocol` null guard:** reject `None`/`NaN`/malformed hashes inside `protocol.py` directly, not only in downstream callers.
+3. **Single-fold / tree-extrapolation collapse:** M0's top-10 were all weight-4 `pair_2_2` codes (`k = 2`), so holding out `pair_2_2` prevented tree extrapolation and left one fold deciding Recall@30-of-top-10; refit variance was also unmeasured. M1 adds **GB** and **HGP** families, **circuit-level DEM structural features** (zero-decoding hook-error/hyperedge proxies), scale-invariant features, rank-aware/extrapolating baselines, and refit-variance diagnostics.
+4. **General CSS scheduling & asymmetric memory basis:** M0's `bb_monomial_matching_xz_phased_v2` is BB-only, and `MEMORY_BASIS = "Z"` is provisional for asymmetric CSS codes (HGP/GB). M1 adds a general deterministic König-minimum bipartite edge-coloring CSS scheduler (`css_edge_color_schedule`) and X/Z-basis memory circuit builder — `CONTRACT.md` protocol amendments will be proposed for explicit human approval before bulk generation.
+5. **Frontier decoder cost wall (`n > 72`):** M0 calibration showed `ldpc` BP+OSD costs 56 s/shot on `[[144]]` gross and OOM-killed `[[140]]` at 4 workers. Before pinning M1's bulk protocol, Phase 1A builds a **paired McNemar calibration harness** comparing pinned BP+OSD against Apache-2.0 frontier decoders (**IBM `relay-bp`** and **Google `tesseract-decoder`**) — keeping strict INV-6 `protocol_hash` separation.
+
+**Phased execution:**
+- **Phase 1A (Batch 1 — active now, 2 parallel Neon agents):** M0 defect fixes, GB + HGP generators + `ids.regenerate`, general König-depth CSS scheduler & X/Z circuit builder, `m1_features_v1` (Tanner + circuit-level DEM features), refit-variance + rank-aware baselines, and frontier decoder calibration harness.
+- **Phase 1B (Cost Gate & Human CONTRACT Sign-Off):** Run paired calibration (Kaggle / `Tyrone` 96-core) + re-verify Colab/Kaggle no-downgrade install (`evals.md §7`), approve M1 `CONTRACT.md` protocol/basis/decoder decisions, pin M1 population & compute budget, and execute resumable bulk generation.
+- **Phase 1C (Release — INV-10):** Dataset card, ORCID/email in `CITATION.cff`, `data/LICENSE`, CI DCO check, Zenodo DOI + HuggingFace mirror, 10-row external regeneration verification.
 
 **Deliverables**
-- Two additional families implemented: generalized bicycle and hypergraph product
-- Three physical qubit budgets, three values of `p`
+- M0 defects closed (`assert_single_protocol` null guard, BB non-cancellation filter, Tanner doc/init cleanup)
+- Two additional families implemented: generalized bicycle (`GB`) and hypergraph product (`HGP`), plus general König-depth CSS scheduler & X/Z memory circuit builder
+- Circuit-level DEM structural features (`m1_features_v1`), refit-variance metrics, and rank-aware baselines
+- Paired frontier decoder calibration (`BpOsdDecoder` vs `relay-bp` / `tesseract-decoder`) with real timing & McNemar accuracy report
+- Three physical qubit budgets, three values of `p` (budgeted from Phase 1B calibration measurements)
 - ~2,000 labelled rows, sharded Parquet, resumable generation
 - Dataset card: schema, protocol, censoring, known limitations, how to regenerate
 - Zenodo release with a DOI; HuggingFace Datasets mirror
@@ -114,18 +129,16 @@ The citable artifact. This is the milestone that stands on its own even if the G
 - **Do not skip M2.** It is tempting to go straight from data to the fancy model, and it is exactly backwards: the frozen benchmark is what makes any model claim credible, and it is what other groups will actually adopt.
 - M4 outreach happens after M2, not after M3. You email people about a benchmark, not about a model that might improve.
 
-## Anti-goals for the current stage
+## Anti-goals for the current stage (M1 Phase 1A)
 
-Things that will feel productive and are not, until M0 closes:
+Things that will feel productive and are not, until M1 closes with a DOI:
 
-- Implementing a second code family. One family answers the question.
-- Building the GNN, or reading about GNN architectures. Torch is not even a dependency yet.
-- Writing a README that markets the project. There is no result to market.
-- A logo, a docs site, a project website, a Twitter thread.
-- Refactoring the pipeline for elegance before 300 rows have been generated once.
-- Sweeping decoder hyperparameters. The protocol is pinned; changing it invalidates labels.
-- Adding a second noise model.
-- Optimising decode speed before the real per-shot cost has been measured.
+- Building the GNN or importing `torch` / `torch-geometric` (M3 only; `test_no_torch_outside_models_gnn` enforces this).
+- Starting M1 bulk data generation **before** Phase 1B paired decoder calibration, Colab/Kaggle install re-verification, and explicit owner approval of any M1 `CONTRACT.md` protocol changes.
+- Silently mixing BP+OSD and Relay-BP/Tesseract labels under one `protocol_hash` (INV-6 hard lock).
+- A logo, a docs site, a web app/GUI, or premature social marketing before the M1 Zenodo DOI exists.
+- Refactoring untouched M0 pilot/archive code or altering M0's frozen 244-code `m0_population()` digest (`5008e14e...`).
+- Implementing SI1000/biased/atom-loss noise models before M1 uniform-depolarizing dataset v0.1 ships.
 
 If you find yourself doing one of these, check which milestone is active.
 
