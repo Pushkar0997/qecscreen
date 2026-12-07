@@ -26,7 +26,7 @@ under both, and no two ``TEMPLATES`` may share a key.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Sequence
 
 import numpy as np
 
@@ -34,7 +34,16 @@ from qecscreen.codes.bb import generate
 from qecscreen.codes.distance import estimate_d_upper
 from qecscreen.codes.validate import InvalidCodeError, validate
 
-__all__ = ["sample_bb_params", "admissible_codes", "BBSample", "TEMPLATES", "MIN_D_UPPER", "template_key"]
+__all__ = [
+    "sample_bb_params",
+    "admissible_codes",
+    "admissible_bb_codes_m1",
+    "has_monomial_cancellation",
+    "BBSample",
+    "TEMPLATES",
+    "MIN_D_UPPER",
+    "template_key",
+]
 
 # Minimum l/m: keeps the cyclic groups non-degenerate. 1 would collapse a
 # dimension entirely (S_1 is the 1x1 identity), which is a valid input to
@@ -200,7 +209,27 @@ def _rejection_cause(template_idx: int, l: int, m: int) -> str | None:
     return None
 
 
-def admissible_codes(budget: int) -> list[dict[str, Any]]:
+def has_monomial_cancellation(
+    l: int,
+    m: int,
+    a_exps: Sequence[tuple[int, int]],
+    b_exps: Sequence[tuple[int, int]],
+) -> bool:
+    """Return True if two monomials in A or in B collapse modulo ``(l, m)``.
+
+    Over GF(2), duplicate reduced exponents ``(i % l, j % m)`` cancel to zero,
+    so ``bb_schedule`` cannot reproduce ``H_X``/``H_Z`` edge for edge (D-036).
+    """
+    if l <= 0 or m <= 0:
+        raise ValueError(f"l and m must be positive integers; got l={l}, m={m}")
+    a_mod = [(i % l, j % m) for i, j in a_exps]
+    if len(a_mod) != len(set(a_mod)):
+        return True
+    b_mod = [(i % l, j % m) for i, j in b_exps]
+    return len(b_mod) != len(set(b_mod))
+
+
+def admissible_codes(budget: int, *, reject_cancelling: bool = False) -> list[dict[str, Any]]:
     """Every admissible code at ``budget``, enumerated, not sampled (D-031).
 
     Each ``(template, l, m)`` on the balanced sampler's grid (``2*l*m <=
@@ -208,12 +237,18 @@ def admissible_codes(budget: int) -> list[dict[str, Any]]:
     ``estimate_d_upper(seed=0) >= MIN_D_UPPER``: the admission rule the
     samplers apply (``_rejection_cause``), applied to the whole grid. In
     ``TEMPLATES`` order, then grid order. Each dict is ``sample_bb_params``'s
-    plus ``n``, ``k`` and ``d_upper``. At budget 72 this is the M0 population.
+    plus ``n``, ``k`` and ``d_upper``. At budget 72 (default
+    ``reject_cancelling=False``) this is the frozen M0 population.
+
+    Set ``reject_cancelling=True`` (M1-FIX-02) to exclude codes whose
+    polynomials have monomial cancellation modulo ``(l, m)`` (D-036).
     """
     pairs, _ = _lm_grid(budget)
     out: list[dict[str, Any]] = []
     for t, (_, a_exps, b_exps) in enumerate(TEMPLATES):
         for l, m in pairs:
+            if reject_cancelling and has_monomial_cancellation(l, m, a_exps, b_exps):
+                continue
             h_x, h_z = generate(l, m, a_exps, b_exps, seed=0)
             try:
                 n, k = validate(h_x, h_z)
@@ -223,6 +258,11 @@ def admissible_codes(budget: int) -> list[dict[str, Any]]:
             if d_upper >= MIN_D_UPPER:
                 out.append({**_params(t, l, m), "n": n, "k": k, "d_upper": d_upper})
     return out
+
+
+def admissible_bb_codes_m1(budget: int) -> list[dict[str, Any]]:
+    """M1 BB admission filter: ``admissible_codes(budget, reject_cancelling=True)``."""
+    return admissible_codes(budget, reject_cancelling=True)
 
 
 def _new_rejections() -> dict[str, int]:
