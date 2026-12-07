@@ -333,3 +333,39 @@ def test_d027_sampling_seed_fits_int64_and_seeds_stim():
 def test_d027_sampling_seed_rejects_bad_inputs(code_id, h):
     with pytest.raises(ValueError):
         sampling_seed(code_id, h)
+
+
+# --- M1-FIX-01: assert_single_protocol rejects null / NaN / malformed --------
+
+
+@pytest.mark.parametrize(
+    "bad_hashes",
+    [
+        [None],
+        [None, None],
+        [SEED_HASH, None],
+        [float("nan")],
+        [float("nan"), float("nan")],
+        [SEED_HASH, float("nan")],
+        [""],
+        ["A" * 64],
+        ["a" * 63],
+        ["a" * 65],
+        ["g" * 64],
+        ["not-a-hash"],
+        [12345],
+        [SEED_HASH, "short"],
+    ],
+)
+def test_m1_fix01_assert_single_protocol_rejects_null_and_malformed(bad_hashes):
+    with pytest.raises(ValueError):
+        assert_single_protocol(bad_hashes)
+
+
+def test_m1_fix01_assert_single_protocol_rejects_null_pandas_series():
+    with pytest.raises(ValueError):
+        assert_single_protocol(pd.Series([None, None]))
+    with pytest.raises(ValueError):
+        assert_single_protocol(pd.Series([float("nan"), float("nan")]))
+    with pytest.raises(ValueError):
+        assert_single_protocol(pd.Series([SEED_HASH, None]))

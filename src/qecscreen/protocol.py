@@ -259,10 +259,19 @@ def assert_single_protocol(protocol_hashes) -> str:
     """INV-6: refuse to compare rows measured under different protocols.
 
     Accepts any iterable of hashes (e.g. ``df["protocol_hash"]``). Returns the
-    single hash if there is exactly one, raises otherwise. Every function that
-    ranks, correlates, plots or trains across rows must call this.
+    single hash if there is exactly one valid 64-character lowercase hex
+    sha256 digest, raises ``ValueError`` otherwise (including on empty inputs,
+    null/NaN entries, non-strings, or malformed hash strings). Every function
+    that ranks, correlates, plots or trains across rows must call this.
     """
-    distinct = set(protocol_hashes)
+    distinct: set[str] = set()
+    for h in protocol_hashes:
+        if not isinstance(h, str) or not _PROTOCOL_HASH_RE.fullmatch(h):
+            raise ValueError(
+                "protocol_hash must be a 64-character lowercase hex sha256 digest; "
+                f"got {h!r} (CONTRACT.md INV-6)."
+            )
+        distinct.add(h)
     if len(distinct) == 0:
         raise ValueError("no rows: cannot establish a protocol")
     if len(distinct) > 1:
